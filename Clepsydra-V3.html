@@ -1,0 +1,1641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clepsydra — Timesheet &amp; PTO Tracker</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230f172a'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23f59e0b' stroke-width='2.5'/%3E%3Cpath d='M32 10v6M32 48v6M10 32h6M48 32h6M16.4 16.4l4.2 4.2M43.4 43.4l4.2 4.2M47.6 16.4l-4.2 4.2M20.6 43.4l-4.2 4.2' stroke='%23fbbf24' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M32 32 L32 15 L45 32 Z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='3.5' fill='%23fbbf24'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23f59e0b' stroke-width='2.5'/%3E%3Cpath d='M32 12v5M32 47v5M12 32h5M47 32h5' stroke='%23fbbf24' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M32 32 L32 16 L44 32 Z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='3.5' fill='%23fbbf24'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen pb-28 sm:pb-12">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 no-print">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Clepsydra / Sundial Brand Icon (or uploaded company logo) -->
+        <div id="headerBrandIconWrap" class="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+          <img id="headerCompanyLogo" class="hidden w-full h-full object-contain bg-white" alt="Company Logo" />
+          <svg id="headerClepsydraSvg" class="w-7 h-7" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="32" cy="32" r="22" stroke="#f59e0b" stroke-width="3"/>
+            <path d="M32 10v6M32 48v6M10 32h6M48 32h6M16.4 16.4l4.2 4.2M43.4 43.4l4.2 4.2M47.6 16.4l-4.2 4.2M20.6 43.4l-4.2 4.2" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M32 32 L32 15 L45 32 Z" fill="#38bdf8"/>
+            <circle cx="32" cy="32" r="4" fill="#fbbf24"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 id="headerAppTitle" class="text-base sm:text-lg font-extrabold text-slate-900 truncate">Clepsydra</h1>
+            <span id="saveStatusBadge" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold shrink-0">Saved ✓</span>
+          </div>
+          <p id="headerCompanySubtitle" class="text-[11px] text-slate-500 truncate">Timesheet &amp; PTO tracker • Auto-saving locally</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="openUsersModalBtn" title="Manage Users &amp; Switch Account"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span id="currentUserBadge" class="hidden sm:inline">Sign In</span>
+        </button>
+
+        <button type="button" id="openHistoryModalBtn" title="History &amp; Calendar Archive"
+          class="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span class="hidden sm:inline">History</span>
+          <span id="historyCountBadge" class="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold">0</span>
+        </button>
+
+        <button type="button" id="openSettingsModalBtn" title="Settings &amp; PTO Allotments"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span class="hidden sm:inline">Settings</span>
+        </button>
+
+        <button type="button" id="newPeriodBtn"
+          class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+          New Period
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- Admin Edit Review Banner -->
+    <section id="adminEditReviewBanner" class="hidden bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-sm font-extrabold text-amber-900">Admin Edited This Timesheet — Review Required</h2>
+          <p id="adminEditReviewText" class="text-xs text-amber-800 mt-0.5">Highlighted fields in amber were changed by an Admin. Please review and acknowledge.</p>
+        </div>
+      </div>
+      <button type="button" id="acknowledgeAdminEditsBtn"
+        class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 transition">
+        Acknowledge &amp; Mark Reviewed
+      </button>
+    </section>
+
+    <!-- Employee & Pay Period Header Card -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+        <div class="sm:col-span-4">
+          <label for="employeeNameInput" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Employee Name</label>
+          <input type="text" id="employeeNameInput" placeholder="Enter employee name"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none text-sm font-semibold" />
+        </div>
+        <div class="sm:col-span-2">
+          <label for="payPeriodTypeSelect" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Pay Period</label>
+          <select id="payPeriodTypeSelect"
+            class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none text-sm font-semibold">
+            <option value="biweekly">Bi-Weekly</option>
+            <option value="weekly">Weekly</option>
+          </select>
+        </div>
+        <div class="sm:col-span-3">
+          <label for="fromDateInput" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">From Date (Fri)</label>
+          <input type="date" id="fromDateInput"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none text-sm font-semibold" />
+        </div>
+        <div class="sm:col-span-3">
+          <label for="toDateDisplay" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">To Date (Thu)</label>
+          <input type="text" id="toDateDisplay" readonly
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-700 text-sm font-semibold" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label for="recipientEmailInput" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Send PDF To (Primary Email)</label>
+          <input type="email" id="recipientEmailInput" placeholder="payroll@company.com"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none text-sm" />
+        </div>
+        <div>
+          <label for="ccEmailInput" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">CC Email(s) (Optional, comma-separated)</label>
+          <input type="text" id="ccEmailInput" placeholder="manager@company.com, hr@company.com"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none text-sm" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Bi-Weekly Summary Banner -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Total Reg Hours</div>
+        <div id="biweeklyRegTotal" class="text-2xl font-black text-slate-900 mt-1">0.00</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Overtime Hours</div>
+        <div id="biweeklyOtTotal" class="text-2xl font-black text-amber-600 mt-1">0.00</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">ESC / Emerg. Hours</div>
+        <div id="biweeklyEscTotal" class="text-2xl font-black text-blue-600 mt-1">0.00</div>
+      </div>
+      <div class="bg-slate-900 rounded-2xl p-4 shadow-xs text-white">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-300">Combined Hours</div>
+        <div id="biweeklyCombinedTotal" class="text-2xl font-black mt-1">0.00</div>
+      </div>
+    </section>
+
+    <!-- Time Off Requests (Holiday, Vacation, Sick) -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-800">Time Off Requests (PTO)</h2>
+          <p class="text-xs text-slate-500">Request Holiday, Vacation, or Sick pay hours against your allotted allowances.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="ptoStatusSelect" class="text-xs font-bold text-slate-600">Decision:</label>
+          <select id="ptoStatusSelect"
+            class="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-extrabold outline-none focus:border-blue-600">
+            <option value="Pending">Pending</option>
+            <option value="Accepted">Accepted</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+          <label for="reqHolidayInput" class="block text-xs font-extrabold text-slate-700">Holiday Pay Hours</label>
+          <input type="number" step="0.25" min="0" id="reqHolidayInput"
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-bold outline-none focus:border-blue-600" />
+          <div id="holidayBalanceText" class="text-[11px] font-semibold text-slate-500">Tracked from checked Holiday days (not allotted)</div>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+          <label for="reqVacationInput" class="block text-xs font-extrabold text-slate-700">Vacation Pay Hours</label>
+          <input type="number" step="0.25" min="0" id="reqVacationInput"
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-bold outline-none focus:border-blue-600" />
+          <div id="vacationBalanceText" class="text-[11px] font-semibold text-slate-500">Allotted: 0.00 • Remaining: 0.00</div>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+          <label for="reqSickInput" class="block text-xs font-extrabold text-slate-700">Sick Pay Hours</label>
+          <input type="number" step="0.25" min="0" id="reqSickInput"
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-bold outline-none focus:border-blue-600" />
+          <div id="sickBalanceText" class="text-[11px] font-semibold text-slate-500">Allotted: 0.00 • Remaining: 0.00</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Week 1 -->
+    <section class="space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Week 1</h2>
+        <div class="text-xs font-bold text-slate-600">
+          Reg: <span id="w1Reg">0.00</span> • OT: <span id="w1Ot">0.00</span> • ESC: <span id="w1Esc">0.00</span>
+        </div>
+      </div>
+      <div id="week1Container" class="space-y-3"></div>
+    </section>
+
+    <!-- Week 2 -->
+    <section id="week2Section" class="space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Week 2</h2>
+        <div class="text-xs font-bold text-slate-600">
+          Reg: <span id="w2Reg">0.00</span> • OT: <span id="w2Ot">0.00</span> • ESC: <span id="w2Esc">0.00</span>
+        </div>
+      </div>
+      <div id="week2Container" class="space-y-3"></div>
+    </section>
+
+    <!-- Payment Status -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Payment Status</h2>
+          <p class="text-[11px] text-slate-500">Mark this timesheet as paid and record how it was paid.</p>
+        </div>
+        <label class="inline-flex items-center gap-2 cursor-pointer px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">
+          <input type="checkbox" id="isPaidCheckbox" class="rounded border-slate-300 text-emerald-600 w-4 h-4" />
+          <span id="paidStatusLabel" class="text-xs font-extrabold text-slate-700">Unpaid</span>
+        </label>
+      </div>
+      <div>
+        <label for="paymentDetailsInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Payment Details (Check #, Direct Deposit, Cash, Venmo, Date Paid, etc.)</label>
+        <input type="text" id="paymentDetailsInput" placeholder="e.g. Direct Deposit on 07/17/2026 or Check #1042"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none text-sm" />
+      </div>
+    </section>
+
+    <!-- Notes -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-2">
+      <div class="flex items-center justify-between">
+        <label for="notesInput" class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Notes</label>
+        <span id="notesEditedBadge" class="hidden px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold">EDITED BY ADMIN</span>
+      </div>
+      <textarea id="notesInput" rows="3" placeholder="Vacation notes, call-out details, or comments..."
+        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none text-sm"></textarea>
+    </section>
+  </main>
+
+  <!-- Sticky Action Bar -->
+  <div class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 no-print">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-end gap-3">
+      <button type="button" id="downloadPdfBtn"
+        class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold transition">
+        Download PDF
+      </button>
+      <button type="button" id="submitEmailPdfBtn"
+        class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold shadow-xs transition">
+        Submit &amp; Email PDF
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-20 sm:bottom-20 left-1/2 -translate-x-1/2 z-[80] pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+    <div id="toastText" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-lg whitespace-nowrap"></div>
+  </div>
+
+  <!-- Login Modal -->
+  <div id="loginModal" class="hidden fixed inset-0 z-[70] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center shrink-0">
+          <svg class="w-7 h-7" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="32" cy="32" r="22" stroke="#f59e0b" stroke-width="3"/>
+            <path d="M32 10v6M32 48v6M10 32h6M48 32h6" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M32 32 L32 15 L45 32 Z" fill="#38bdf8"/>
+            <circle cx="32" cy="32" r="4" fill="#fbbf24"/>
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-base font-extrabold">Sign In to Clepsydra</h3>
+          <p class="text-xs text-slate-300 mt-0.5">Enter your username and password to continue.</p>
+        </div>
+      </div>
+      <div class="p-5 space-y-3.5">
+        <div>
+          <label for="loginUsername" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Username</label>
+          <input type="text" id="loginUsername" placeholder="Enter username (default: admin)"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none text-sm" />
+        </div>
+        <div>
+          <label for="loginPassword" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Password</label>
+          <input type="password" id="loginPassword" placeholder="Enter password (default: admin123)"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none text-sm" />
+        </div>
+        <p id="loginError" class="hidden text-xs font-bold text-rose-600"></p>
+        <button type="button" id="loginSubmitBtn"
+          class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold transition">
+          Sign In
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account & Users Management Modal -->
+  <div id="usersModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Account &amp; User Management</h3>
+          <p id="usersModalSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="logoutBtn" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">Sign Out</button>
+          <button type="button" id="closeUsersModalBtn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">✕</button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <div id="adminAddUserSection" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Add New User</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input type="text" id="newUserUsername" placeholder="Username (required)" class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+            <input type="email" id="newUserEmail" placeholder="Email address (required)" class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+            <input type="tel" id="newUserPhone" placeholder="Cell number (optional)" class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+            <input type="password" id="newUserPassword" placeholder="Password (required)" class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+            <select id="newUserRole" class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold outline-none sm:col-span-2">
+              <option value="Employee">Role: Employee</option>
+              <option value="Admin">Role: Admin</option>
+              <option value="Both">Role: Both (Admin + Employee)</option>
+            </select>
+            <div>
+              <label for="newUserAllottedVacation" class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Vacation Allotted</label>
+              <input type="number" step="0.5" min="0" id="newUserAllottedVacation" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+            </div>
+            <div>
+              <label for="newUserAllottedSick" class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Sick Allotted</label>
+              <input type="number" step="0.5" min="0" id="newUserAllottedSick" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="newUserAllottedHoliday" class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Holiday Allotted (if enabled in Settings)</label>
+              <input type="number" step="0.5" min="0" id="newUserAllottedHoliday" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button type="button" id="addUserBtn" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Create User</button>
+          </div>
+        </div>
+        <div id="editUserSection" class="hidden rounded-xl border-2 border-blue-200 bg-blue-50/70 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div id="editUserTitle" class="text-xs font-extrabold uppercase tracking-wider text-blue-900">Edit User</div>
+            <button type="button" id="cancelEditUserBtn" class="text-xs font-bold text-slate-500 hover:text-slate-700">Cancel</button>
+          </div>
+          <input type="hidden" id="editUserOriginalUsername" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="editUserUsername" class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Username</label>
+              <input type="text" id="editUserUsername" placeholder="Username" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+            </div>
+            <div>
+              <label for="editUserEmail" class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Email Address</label>
+              <input type="email" id="editUserEmail" placeholder="Email address" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+            </div>
+            <div>
+              <label for="editUserPhone" class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Cell Number</label>
+              <input type="tel" id="editUserPhone" placeholder="e.g. (410) 555-0199" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+            </div>
+            <div>
+              <label for="editUserPassword" class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">New Password (leave blank to keep)</label>
+              <input type="password" id="editUserPassword" placeholder="Optional new password" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+            </div>
+            <div id="editUserRoleWrapper" class="sm:col-span-2">
+              <label for="editUserRole" class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Role</label>
+              <select id="editUserRole" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold outline-none">
+                <option value="Employee">Role: Employee</option>
+                <option value="Admin">Role: Admin</option>
+                <option value="Both">Role: Both (Admin + Employee)</option>
+              </select>
+            </div>
+            <div id="editUserAllotmentsWrapper" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 border-t border-blue-200">
+              <div>
+                <label for="editUserAllottedVacation" class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Vacation Allotted</label>
+                <input type="number" step="0.5" min="0" id="editUserAllottedVacation" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+              </div>
+              <div>
+                <label for="editUserAllottedSick" class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Sick Allotted</label>
+                <input type="number" step="0.5" min="0" id="editUserAllottedSick" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+              </div>
+              <div>
+                <label for="editUserAllottedHoliday" class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Holiday Allotted</label>
+                <input type="number" step="0.5" min="0" id="editUserAllottedHoliday" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+              </div>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" id="saveEditUserBtn" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Save Changes</button>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Registered Users</div>
+          <div id="usersListContainer" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">Settings, Branding &amp; PTO</h3>
+        <button type="button" id="closeSettingsModalBtn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto flex-1">
+        <!-- Company Branding Section -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Company Details &amp; Logo</div>
+          <div>
+            <label for="companyNameInput" class="block text-[11px] font-bold text-slate-600 mb-1">Company Name</label>
+            <input type="text" id="companyNameInput" placeholder="e.g. Acme Services LLC"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm outline-none focus:border-blue-600" />
+          </div>
+          <div>
+            <label for="companyAddressInput" class="block text-[11px] font-bold text-slate-600 mb-1">Company Address</label>
+            <textarea id="companyAddressInput" rows="2" placeholder="123 Main St, City, ST 12345"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm outline-none focus:border-blue-600"></textarea>
+          </div>
+          <div class="space-y-1.5">
+            <label for="companyLogoInput" class="block text-[11px] font-bold text-slate-600">Company Logo (PNG/JPG)</label>
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-xl border border-slate-300 bg-white flex items-center justify-center overflow-hidden shrink-0">
+                <img id="settingsLogoPreview" class="hidden w-full h-full object-contain" alt="Logo preview" />
+                <span id="settingsLogoEmpty" class="text-[10px] text-slate-400 font-bold">None</span>
+              </div>
+              <div class="flex-1 min-w-0 space-y-1.5">
+                <input type="file" id="companyLogoInput" accept="image/*"
+                  class="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer" />
+                <button type="button" id="removeCompanyLogoBtn" class="hidden text-[11px] font-bold text-rose-600 hover:underline">Remove logo</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="allottedVacationInput" class="block text-xs font-bold text-slate-600 mb-1">Vacation Allotted</label>
+            <input type="number" step="0.5" min="0" id="allottedVacationInput" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label for="allottedSickInput" class="block text-xs font-bold text-slate-600 mb-1">Sick Allotted</label>
+            <input type="number" step="0.5" min="0" id="allottedSickInput" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+          </div>
+        </div>
+        <div class="pt-3 border-t border-slate-200 space-y-2.5">
+          <label class="inline-flex items-center gap-2.5 cursor-pointer">
+            <input type="checkbox" id="enableHolidayAllotmentCheckbox" class="rounded border-slate-300 text-blue-600 w-4 h-4" />
+            <span class="text-xs font-bold text-slate-700">Enable Holiday Pay as allotted hours</span>
+          </label>
+          <div id="allottedHolidayWrapper" class="hidden">
+            <label for="allottedHolidayInput" class="block text-xs font-bold text-slate-600 mb-1">Holiday Allotted</label>
+            <input type="number" step="0.5" min="0" id="allottedHolidayInput" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+          </div>
+        </div>
+        <div class="pt-3 border-t border-slate-200">
+          <label class="inline-flex items-center gap-2.5 cursor-pointer">
+            <input type="checkbox" id="includeAdminSignatureCheckbox" class="rounded border-slate-300 text-blue-600 w-4 h-4" />
+            <span class="text-xs font-bold text-slate-700">Include Admin Approval / Signature line on PDF</span>
+          </label>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" id="saveSettingsBtn" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History & Export Modal -->
+  <div id="historyModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">Timesheet History &amp; Archive</h3>
+        <button type="button" id="closeHistoryModalBtn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto flex-1">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input type="date" id="historyFromDateFilter" class="px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+          <input type="date" id="historyToDateFilter" class="px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+          <input type="text" id="historySearchInput" placeholder="Search name, user, notes..." class="px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700">
+            <input type="checkbox" id="exportAllCheckbox" class="rounded border-slate-300" />
+            <span id="exportScopeLabel">Export Filtered (0):</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <button type="button" id="exportCsvBtn" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">CSV</button>
+            <button type="button" id="exportXmlBtn" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">XML</button>
+            <button type="button" id="exportPdfBtn" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">PDF</button>
+          </div>
+        </div>
+        <div id="historyListContainer" class="space-y-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submission Status Prompt Modal -->
+  <div id="submitPromptModal" class="hidden fixed inset-0 z-[75] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+      <h3 class="text-base font-extrabold text-slate-900">Confirm Email Submission</h3>
+      <p id="submitSummaryText" class="text-xs text-slate-600 leading-relaxed"></p>
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <a id="mailtoFallbackLink" href="#" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Open Mail App</a>
+        <button type="button" id="markSentFailedBtn" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">Not Sent</button>
+        <button type="button" id="markSentSuccessBtn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Sent ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'biweekly_timesheet_current_v2';
+    const HISTORY_KEY = 'biweekly_timesheet_history_v2';
+    const USERS_KEY = 'biweekly_timesheet_users_v1';
+    const SESSION_KEY = 'biweekly_timesheet_session_v1';
+    const DAY_NAMES = ['FRIDAY', 'SATURDAY', 'SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY'];
+
+    const TIME_OPTIONS = (() => {
+      const opts = [{ value: '', label: '--' }];
+      for (let m = 0; m < 24 * 60; m += 15) {
+        const h24 = Math.floor(m / 60);
+        const min = m % 60;
+        const val = `${String(h24).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+        const ampm = h24 >= 12 ? 'PM' : 'AM';
+        const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+        opts.push({ value: val, label: `${h12}:${String(min).padStart(2, '0')} ${ampm}` });
+      }
+      return opts;
+    })();
+
+    function createEmptyDay() {
+      return {
+        mornIn: '', mornOut: '', aftIn: '', aftOut: '', emIn: '', emOut: '',
+        isHoliday: false, isVacation: false, isSick: false
+      };
+    }
+
+    function getMostRecentFridayISO() {
+      const now = new Date();
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diff = (d.getDay() - 5 + 7) % 7;
+      d.setDate(d.getDate() - diff);
+      return toISODate(d);
+    }
+
+    function toISODate(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function addDaysISO(iso, days) {
+      const [y, m, day] = (iso || getMostRecentFridayISO()).split('-').map(Number);
+      const d = new Date(y, (m || 1) - 1, (day || 1) + days);
+      return toISODate(d);
+    }
+
+    function formatDisplayDate(iso) {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-');
+      return `${m}-${d}-${String(y).slice(-2)}`;
+    }
+
+    function parseTimeHours(t) {
+      if (!t || !t.includes(':')) return null;
+      const [h, m] = t.split(':').map(Number);
+      if (Number.isNaN(h) || Number.isNaN(m)) return null;
+      return h + m / 60;
+    }
+
+    function pairHours(start, end) {
+      const s = parseTimeHours(start);
+      const e = parseTimeHours(end);
+      if (s === null || e === null) return 0;
+      let diff = e - s;
+      if (diff < 0) diff += 24;
+      return Math.max(0, diff);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeCsvCell(val) {
+      const s = String(val ?? '');
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }
+
+    function escapeXml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function encodePw(pw) {
+      try { return btoa(unescape(encodeURIComponent(String(pw || '')))); } catch (e) { return String(pw || ''); }
+    }
+
+    let users = [];
+    let currentUser = null;
+    let historyRecords = [];
+
+    function isAdminRole(user = currentUser) {
+      return Boolean(user && (user.role === 'Admin' || user.role === 'Both'));
+    }
+
+    function createDefaultState() {
+      return {
+        ownerUsername: currentUser ? currentUser.username : '',
+        employeeName: '',
+        recipientEmail: '',
+        ccEmail: '',
+        companyName: '',
+        companyAddress: '',
+        companyLogo: '',
+        payPeriodType: 'biweekly',
+        fromDate: getMostRecentFridayISO(),
+        isPaid: false,
+        paymentDetails: '',
+        includeAdminSignature: true,
+        notes: '',
+        holidayAllotmentEnabled: false,
+        allottedHoliday: 0,
+        allottedVacation: 0,
+        allottedSick: 0,
+        reqHoliday: 0,
+        reqVacation: 0,
+        reqSick: 0,
+        ptoStatus: 'Pending',
+        needsEmployeeReview: false,
+        lastEditedBy: '',
+        adminEditedFields: {},
+        days: Array.from({ length: 14 }, createEmptyDay),
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function getPeriodDaysCount(rec = state) {
+      return rec && rec.payPeriodType === 'weekly' ? 7 : 14;
+    }
+
+    function getPeriodEndISO(rec = state) {
+      return addDaysISO(rec.fromDate, getPeriodDaysCount(rec) - 1);
+    }
+
+    let state = createDefaultState();
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const text = document.getElementById('toastText');
+      if (!toast || !text) return;
+      text.textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toast.classList.add('opacity-0', 'translate-y-2'), 2600);
+    }
+
+    function loadUsers() {
+      try {
+        const raw = localStorage.getItem(USERS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) users = parsed;
+        }
+      } catch (e) {}
+
+      if (users.length === 0) {
+        users = [{
+          username: 'admin',
+          email: 'admin@example.com',
+          phone: '',
+          passwordHash: encodePw('admin123'),
+          role: 'Both',
+          allottedHoliday: 0,
+          allottedVacation: 0,
+          allottedSick: 0
+        }];
+        saveUsers();
+      }
+
+      try {
+        const sess = localStorage.getItem(SESSION_KEY);
+        if (sess) currentUser = users.find(u => u.username.toLowerCase() === sess.toLowerCase()) || null;
+      } catch (e) {}
+    }
+
+    function saveUsers() {
+      try { localStorage.setItem(USERS_KEY, JSON.stringify(users)); } catch (e) {}
+    }
+
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) historyRecords = parsed;
+        }
+      } catch (e) {}
+      updateHistoryBadge();
+    }
+
+    function saveHistory() {
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(historyRecords)); } catch (e) {}
+      updateHistoryBadge();
+    }
+
+    function updateHistoryBadge() {
+      const badge = document.getElementById('historyCountBadge');
+      if (badge) badge.textContent = String(historyRecords.length);
+    }
+
+    function hasAnyEntries(rec) {
+      return (rec.days || []).some(d => d.mornIn || d.mornOut || d.aftIn || d.aftOut || d.emIn || d.emOut) ||
+        Boolean((rec.notes || '').trim()) ||
+        Number(rec.reqHoliday) > 0 || Number(rec.reqVacation) > 0 || Number(rec.reqSick) > 0;
+    }
+
+    function upsertCurrentToHistory() {
+      if (!state.fromDate || !hasAnyEntries(state)) return;
+      const owner = state.ownerUsername || (currentUser ? currentUser.username : 'guest');
+      state.ownerUsername = owner;
+      const id = `${owner}__${state.fromDate}`;
+      const snapshot = {
+        ...JSON.parse(JSON.stringify(state)),
+        id,
+        ownerUsername: owner,
+        toDate: getPeriodEndISO(state),
+        updatedAt: new Date().toISOString()
+      };
+      const idx = historyRecords.findIndex(r => (r.id || `${r.ownerUsername || 'guest'}__${r.fromDate}`) === id);
+      if (idx >= 0) historyRecords[idx] = snapshot;
+      else historyRecords.unshift(snapshot);
+      saveHistory();
+    }
+
+    function saveState() {
+      state.updatedAt = new Date().toISOString();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      upsertCurrentToHistory();
+      const badge = document.getElementById('saveStatusBadge');
+      if (badge) {
+        badge.textContent = 'Saved ✓';
+        badge.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold shrink-0';
+      }
+    }
+
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...createDefaultState(), ...parsed };
+          if (!Array.isArray(state.days) || state.days.length !== 14) state.days = Array.from({ length: 14 }, createEmptyDay);
+          if (!state.adminEditedFields || typeof state.adminEditedFields !== 'object') state.adminEditedFields = {};
+        }
+      } catch (e) {}
+    }
+
+    function markAdminEdit(fieldKey) {
+      if (!currentUser) return;
+      const isOther = state.ownerUsername && state.ownerUsername !== currentUser.username;
+      if (isAdminRole(currentUser) && isOther) {
+        state.adminEditedFields[fieldKey] = true;
+        state.needsEmployeeReview = true;
+        state.lastEditedBy = currentUser.username;
+      }
+    }
+
+    function updateUserUI() {
+      const badge = document.getElementById('currentUserBadge');
+      if (badge) badge.textContent = currentUser ? `${currentUser.username} (${currentUser.role})` : 'Sign In';
+
+      const loginModal = document.getElementById('loginModal');
+      if (loginModal) loginModal.classList.toggle('hidden', Boolean(currentUser));
+
+      const isOther = Boolean(currentUser && state.ownerUsername && state.ownerUsername !== currentUser.username);
+      const hasUnreviewed = Boolean(state.adminEditedFields && Object.keys(state.adminEditedFields).length > 0 && state.needsEmployeeReview);
+      const banner = document.getElementById('adminEditReviewBanner');
+      if (banner) {
+        banner.classList.toggle('hidden', !hasUnreviewed);
+        const txt = document.getElementById('adminEditReviewText');
+        if (txt && state.lastEditedBy) {
+          txt.textContent = `Edited by Admin "${state.lastEditedBy}". Highlighted fields in amber were changed — please review and acknowledge.`;
+        }
+      }
+      const ackBtn = document.getElementById('acknowledgeAdminEditsBtn');
+      if (ackBtn) ackBtn.classList.toggle('hidden', isOther);
+
+      const notesBadge = document.getElementById('notesEditedBadge');
+      const notesInput = document.getElementById('notesInput');
+      const notesEdited = Boolean(state.adminEditedFields && state.adminEditedFields.notes);
+      if (notesBadge) notesBadge.classList.toggle('hidden', !notesEdited);
+      if (notesInput) {
+        notesInput.classList.toggle('border-amber-500', notesEdited);
+        notesInput.classList.toggle('bg-amber-50', notesEdited);
+      }
+    }
+
+    function calculateTotalsForRecord(rec) {
+      const days = rec.days || [];
+      const activeCount = getPeriodDaysCount(rec);
+      let w1Work = 0, w1Esc = 0, w2Work = 0, w2Esc = 0;
+      let checkedHoliday = 0, checkedVacation = 0, checkedSick = 0;
+      const dayTotals = days.map((d, idx) => {
+        const work = pairHours(d.mornIn, d.mornOut) + pairHours(d.aftIn, d.aftOut);
+        const esc = pairHours(d.emIn, d.emOut);
+        const total = work + esc;
+        if (idx < activeCount) {
+          if (d.isHoliday) checkedHoliday += total;
+          if (d.isVacation) checkedVacation += total;
+          if (d.isSick) checkedSick += total;
+          if (idx < 7) { w1Work += work; w1Esc += esc; }
+          else { w2Work += work; w2Esc += esc; }
+        }
+        return { work, esc, total };
+      });
+      const w1Reg = Math.min(40, w1Work);
+      const w1Ot = Math.max(0, w1Work - 40);
+      const w2Reg = Math.min(40, w2Work);
+      const w2Ot = Math.max(0, w2Work - 40);
+      return {
+        dayTotals,
+        w1Reg, w1Ot, w1Esc,
+        w2Reg, w2Ot, w2Esc,
+        checkedHoliday, checkedVacation, checkedSick,
+        totalReg: w1Reg + w2Reg,
+        totalOt: w1Ot + w2Ot,
+        totalEsc: w1Esc + w2Esc,
+        combined: w1Reg + w2Reg + w1Ot + w2Ot + w1Esc + w2Esc
+      };
+    }
+
+    function updateTotalsUI() {
+      const t = calculateTotalsForRecord(state);
+      const activeCount = getPeriodDaysCount(state);
+      const activeDays = (state.days || []).slice(0, activeCount);
+      const hasHolidayChecks = activeDays.some(d => d.isHoliday);
+      const hasVacationChecks = activeDays.some(d => d.isVacation);
+      const hasSickChecks = activeDays.some(d => d.isSick);
+      if (hasHolidayChecks) {
+        state.reqHoliday = Number(t.checkedHoliday.toFixed(2));
+        document.getElementById('reqHolidayInput').value = state.reqHoliday;
+      }
+      if (hasVacationChecks) {
+        state.reqVacation = Number(t.checkedVacation.toFixed(2));
+        document.getElementById('reqVacationInput').value = state.reqVacation;
+      }
+      if (hasSickChecks) {
+        state.reqSick = Number(t.checkedSick.toFixed(2));
+        document.getElementById('reqSickInput').value = state.reqSick;
+      }
+
+      document.getElementById('w1Reg').textContent = t.w1Reg.toFixed(2);
+      document.getElementById('w1Ot').textContent = t.w1Ot.toFixed(2);
+      document.getElementById('w1Esc').textContent = t.w1Esc.toFixed(2);
+      document.getElementById('w2Reg').textContent = t.w2Reg.toFixed(2);
+      document.getElementById('w2Ot').textContent = t.w2Ot.toFixed(2);
+      document.getElementById('w2Esc').textContent = t.w2Esc.toFixed(2);
+      document.getElementById('biweeklyRegTotal').textContent = t.totalReg.toFixed(2);
+      document.getElementById('biweeklyOtTotal').textContent = t.totalOt.toFixed(2);
+      document.getElementById('biweeklyEscTotal').textContent = t.totalEsc.toFixed(2);
+      document.getElementById('biweeklyCombinedTotal').textContent = t.combined.toFixed(2);
+
+      const updatePto = (req, allot, elId, label) => {
+        const rem = (Number(allot) || 0) - (Number(req) || 0);
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.textContent = `${label}: ${(Number(allot) || 0).toFixed(2)} • Remaining: ${rem.toFixed(2)}`;
+        el.className = rem < 0 ? 'text-[11px] font-bold text-rose-600' : 'text-[11px] font-semibold text-slate-500';
+      };
+
+      const holidayEl = document.getElementById('holidayBalanceText');
+      if (holidayEl) {
+        if (state.holidayAllotmentEnabled) {
+          updatePto(state.reqHoliday, state.allottedHoliday, 'holidayBalanceText', 'Allotted');
+        } else {
+          holidayEl.textContent = hasHolidayChecks
+            ? `Tracked from checked days: ${t.checkedHoliday.toFixed(2)} hrs (not allotted)`
+            : 'Not allotted • Check Holiday on a day to track hours';
+          holidayEl.className = 'text-[11px] font-semibold text-slate-500';
+        }
+      }
+
+      updatePto(state.reqVacation, state.allottedVacation, 'vacationBalanceText', 'Allotted');
+      updatePto(state.reqSick, state.allottedSick, 'sickBalanceText', 'Allotted');
+    }
+
+    function buildTimeSelect(dayIdx, field, selectedVal) {
+      const isEdited = Boolean(state.adminEditedFields && state.adminEditedFields[`day_${dayIdx}_${field}`]);
+      const opts = TIME_OPTIONS.map(o => `<option value="${o.value}"${o.value === selectedVal ? ' selected' : ''}>${o.label}</option>`).join('');
+      return `<select data-day="${dayIdx}" data-field="${field}" class="time-select w-full px-2 py-2 rounded-lg border ${isEdited ? 'border-amber-500 bg-amber-100 ring-2 ring-amber-400/50 text-amber-950 font-bold' : 'border-slate-300 bg-white text-slate-800 font-medium'} text-xs outline-none">${opts}</select>`;
+    }
+
+    function renderDayCards() {
+      const w1 = document.getElementById('week1Container');
+      const w2 = document.getElementById('week2Container');
+      w1.innerHTML = '';
+      w2.innerHTML = '';
+      const totals = calculateTotalsForRecord(state);
+
+      for (let i = 0; i < 14; i++) {
+        const d = state.days[i];
+        const dateISO = addDaysISO(state.fromDate, i);
+        const dayName = DAY_NAMES[i % 7];
+        const isWeekend = dayName === 'SATURDAY' || dayName === 'SUNDAY';
+        const dayEdited = Boolean(state.adminEditedFields && Object.keys(state.adminEditedFields).some(k => k.startsWith(`day_${i}_`)));
+        const card = document.createElement('div');
+        card.className = `rounded-2xl border ${dayEdited ? 'bg-amber-50 border-amber-400 ring-1 ring-amber-300' : (isWeekend ? 'bg-slate-50 border-slate-200' : 'bg-white border-slate-200')} p-3.5 sm:p-4 shadow-xs`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b ${dayEdited ? 'border-amber-200' : 'border-slate-100'}">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold ${isWeekend ? 'bg-slate-200 text-slate-700' : 'bg-blue-50 text-blue-700'}">${dayName}</span>
+              <span class="text-xs font-semibold text-slate-600">${formatDisplayDate(dateISO)}</span>
+              ${dayEdited ? '<span class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold">EDITED BY ADMIN</span>' : ''}
+            </div>
+            <div class="text-xs font-extrabold text-slate-900">${totals.dayTotals[i].total.toFixed(2)} hrs</div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="space-y-1">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Morning (In / Out)</div>
+              <div class="grid grid-cols-2 gap-2">${buildTimeSelect(i, 'mornIn', d.mornIn)}${buildTimeSelect(i, 'mornOut', d.mornOut)}</div>
+            </div>
+            <div class="space-y-1">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Afternoon (In / Out)</div>
+              <div class="grid grid-cols-2 gap-2">${buildTimeSelect(i, 'aftIn', d.aftIn)}${buildTimeSelect(i, 'aftOut', d.aftOut)}</div>
+            </div>
+            <div class="space-y-1">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Emergency (In / Out)</div>
+              <div class="grid grid-cols-2 gap-2">${buildTimeSelect(i, 'emIn', d.emIn)}${buildTimeSelect(i, 'emOut', d.emOut)}</div>
+            </div>
+          </div>
+          <div class="mt-2.5 pt-2.5 border-t ${dayEdited ? 'border-amber-200' : 'border-slate-100'} flex flex-wrap items-center gap-4 text-[11px] font-bold text-slate-700">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400">Apply hours to:</span>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" data-day="${i}" data-paytype="isHoliday" ${d.isHoliday ? 'checked' : ''} class="day-paytype-cb rounded border-slate-300 text-indigo-600" />
+              <span class="text-indigo-700">Holiday Pay</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" data-day="${i}" data-paytype="isVacation" ${d.isVacation ? 'checked' : ''} class="day-paytype-cb rounded border-slate-300 text-emerald-600" />
+              <span class="text-emerald-700">Vacation Pay</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" data-day="${i}" data-paytype="isSick" ${d.isSick ? 'checked' : ''} class="day-paytype-cb rounded border-slate-300 text-rose-600" />
+              <span class="text-rose-700">Sick Pay</span>
+            </label>
+          </div>`;
+        (i < 7 ? w1 : w2).appendChild(card);
+      }
+
+      document.querySelectorAll('.time-select').forEach(sel => {
+        sel.addEventListener('change', e => {
+          const dayIdx = Number(e.target.dataset.day);
+          const field = e.target.dataset.field;
+          state.days[dayIdx][field] = e.target.value;
+          markAdminEdit(`day_${dayIdx}_${field}`);
+          renderDayCards();
+          updateUserUI();
+          saveState();
+        });
+      });
+
+      document.querySelectorAll('.day-paytype-cb').forEach(cb => {
+        cb.addEventListener('change', e => {
+          const dayIdx = Number(e.target.dataset.day);
+          const paytype = e.target.dataset.paytype;
+          state.days[dayIdx][paytype] = e.target.checked;
+          updateTotalsUI();
+          saveState();
+        });
+      });
+
+      updateTotalsUI();
+    }
+
+    function updateBrandingUI() {
+      const logoImg = document.getElementById('headerCompanyLogo');
+      const svgIcon = document.getElementById('headerClepsydraSvg');
+      const subEl = document.getElementById('headerCompanySubtitle');
+      const previewImg = document.getElementById('settingsLogoPreview');
+      const emptyLabel = document.getElementById('settingsLogoEmpty');
+      const removeBtn = document.getElementById('removeCompanyLogoBtn');
+
+      if (state.companyLogo) {
+        if (logoImg) { logoImg.src = state.companyLogo; logoImg.classList.remove('hidden'); }
+        if (svgIcon) svgIcon.classList.add('hidden');
+        if (previewImg) { previewImg.src = state.companyLogo; previewImg.classList.remove('hidden'); }
+        if (emptyLabel) emptyLabel.classList.add('hidden');
+        if (removeBtn) removeBtn.classList.remove('hidden');
+      } else {
+        if (logoImg) { logoImg.src = ''; logoImg.classList.add('hidden'); }
+        if (svgIcon) svgIcon.classList.remove('hidden');
+        if (previewImg) { previewImg.src = ''; previewImg.classList.add('hidden'); }
+        if (emptyLabel) emptyLabel.classList.remove('hidden');
+        if (removeBtn) removeBtn.classList.add('hidden');
+      }
+
+      if (subEl) {
+        subEl.textContent = state.companyName
+          ? `${state.companyName}${state.companyAddress ? ` • ${state.companyAddress.replace(/\n/g, ', ')}` : ''}`
+          : 'Timesheet & PTO tracker • Auto-saving locally';
+      }
+    }
+
+    function syncInputsFromState() {
+      const isWeekly = state.payPeriodType === 'weekly';
+      document.getElementById('employeeNameInput').value = state.employeeName || '';
+      document.getElementById('payPeriodTypeSelect').value = isWeekly ? 'weekly' : 'biweekly';
+      document.getElementById('fromDateInput').value = state.fromDate || getMostRecentFridayISO();
+      document.getElementById('toDateDisplay').value = formatDisplayDate(getPeriodEndISO(state));
+      document.getElementById('week2Section').classList.toggle('hidden', isWeekly);
+      document.getElementById('recipientEmailInput').value = state.recipientEmail || '';
+      document.getElementById('ccEmailInput').value = state.ccEmail || '';
+      document.getElementById('isPaidCheckbox').checked = Boolean(state.isPaid);
+      document.getElementById('paidStatusLabel').textContent = state.isPaid ? 'Paid ✓' : 'Unpaid';
+      document.getElementById('paidStatusLabel').className = state.isPaid ? 'text-xs font-extrabold text-emerald-700' : 'text-xs font-extrabold text-slate-700';
+      document.getElementById('paymentDetailsInput').value = state.paymentDetails || '';
+      document.getElementById('notesInput').value = state.notes || '';
+      document.getElementById('reqHolidayInput').value = state.reqHoliday || 0;
+      document.getElementById('reqVacationInput').value = state.reqVacation || 0;
+      document.getElementById('reqSickInput').value = state.reqSick || 0;
+      document.getElementById('ptoStatusSelect').value = state.ptoStatus || 'Pending';
+      document.getElementById('enableHolidayAllotmentCheckbox').checked = Boolean(state.holidayAllotmentEnabled);
+      document.getElementById('allottedHolidayWrapper').classList.toggle('hidden', !state.holidayAllotmentEnabled);
+      document.getElementById('allottedHolidayInput').value = state.allottedHoliday || 0;
+      document.getElementById('allottedVacationInput').value = state.allottedVacation || 0;
+      document.getElementById('allottedSickInput').value = state.allottedSick || 0;
+      document.getElementById('includeAdminSignatureCheckbox').checked = state.includeAdminSignature !== false;
+      document.getElementById('companyNameInput').value = state.companyName || '';
+      document.getElementById('companyAddressInput').value = state.companyAddress || '';
+      updateBrandingUI();
+      renderDayCards();
+      updateUserUI();
+    }
+
+    function getFilteredHistoryRecords() {
+      const fromFilter = (document.getElementById('historyFromDateFilter').value || '').trim();
+      const toFilter = (document.getElementById('historyToDateFilter').value || '').trim();
+      const textFilter = (document.getElementById('historySearchInput').value || '').trim().toLowerCase();
+
+      return historyRecords.filter(rec => {
+        if (currentUser && !isAdminRole(currentUser)) {
+          if (rec.ownerUsername && rec.ownerUsername !== currentUser.username) return false;
+        }
+        const recFrom = rec.fromDate || '';
+        const recTo = rec.toDate || getPeriodEndISO(rec);
+        if (fromFilter && recTo < fromFilter) return false;
+        if (toFilter && recFrom > toFilter) return false;
+        if (textFilter) {
+          const hay = `${rec.ownerUsername || ''} ${rec.employeeName || ''} ${rec.notes || ''} ${recFrom} ${recTo}`.toLowerCase();
+          if (!hay.includes(textFilter)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderHistoryList() {
+      const filtered = getFilteredHistoryRecords();
+      const exportAll = document.getElementById('exportAllCheckbox').checked;
+      const scopeLabel = document.getElementById('exportScopeLabel');
+      const visibleAll = currentUser && !isAdminRole(currentUser)
+        ? historyRecords.filter(r => !r.ownerUsername || r.ownerUsername === currentUser.username)
+        : historyRecords;
+      scopeLabel.textContent = exportAll
+        ? `Export All Saved (${visibleAll.length}):`
+        : `Export Filtered (${filtered.length}):`;
+
+      const container = document.getElementById('historyListContainer');
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="text-center py-8 text-xs text-slate-500">No matching timesheets found.</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(rec => {
+        const totals = calculateTotalsForRecord(rec);
+        const recKey = rec.id || rec.fromDate;
+        const isCurrent = rec.fromDate === state.fromDate && (!rec.ownerUsername || rec.ownerUsername === state.ownerUsername);
+        return `
+          <div class="rounded-xl border ${rec.needsEmployeeReview ? 'border-amber-400 bg-amber-50/70' : 'border-slate-200 bg-white'} p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-extrabold text-slate-900">${escapeHtml(rec.fromDate)} to ${escapeHtml(rec.toDate || getPeriodEndISO(rec))}</span>
+                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">${rec.payPeriodType === 'weekly' ? 'WEEKLY' : 'BI-WEEKLY'}</span>
+                ${rec.isPaid ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">PAID ✓</span>' : ''}
+                ${isCurrent ? '<span class="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold">ACTIVE</span>' : ''}
+                ${rec.needsEmployeeReview ? '<span class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold">NEEDS REVIEW</span>' : ''}
+              </div>
+              <div class="text-xs text-slate-600 mt-0.5">
+                ${escapeHtml(rec.employeeName || 'Unnamed')} ${rec.ownerUsername ? `(@${escapeHtml(rec.ownerUsername)})` : ''} • Reg: <b>${totals.totalReg.toFixed(2)}</b> | OT: <b>${totals.totalOt.toFixed(2)}</b> | ESC: <b>${totals.totalEsc.toFixed(2)}</b>
+              </div>
+              ${rec.isPaid && rec.paymentDetails ? `<div class="text-[11px] font-semibold text-emerald-700 mt-0.5">Paid Details: ${escapeHtml(rec.paymentDetails)}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" data-load-id="${escapeHtml(recKey)}" class="load-history-btn px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">Load</button>
+              <button type="button" data-del-id="${escapeHtml(recKey)}" class="delete-history-btn px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">Delete</button>
+            </div>
+          </div>`;
+      }).join('');
+
+      container.querySelectorAll('.load-history-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rec = historyRecords.find(r => (r.id || r.fromDate) === btn.dataset.loadId);
+          if (!rec) return;
+          state = { ...createDefaultState(), ...JSON.parse(JSON.stringify(rec)) };
+          syncInputsFromState();
+          saveState();
+          document.getElementById('historyModal').classList.add('hidden');
+          showToast(`Loaded ${rec.fromDate}`);
+        });
+      });
+
+      container.querySelectorAll('.delete-history-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          historyRecords = historyRecords.filter(r => (r.id || r.fromDate) !== btn.dataset.delId);
+          saveHistory();
+          renderHistoryList();
+          showToast('Deleted from history');
+        });
+      });
+    }
+
+    function getRecordsForExport() {
+      if (document.getElementById('exportAllCheckbox').checked) {
+        return currentUser && !isAdminRole(currentUser)
+          ? historyRecords.filter(r => !r.ownerUsername || r.ownerUsername === currentUser.username)
+          : historyRecords;
+      }
+      return getFilteredHistoryRecords();
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportCSV() {
+      const rows = getRecordsForExport();
+      const headers = ['Owner', 'Employee', 'PayPeriodType', 'From', 'To', 'RegHours', 'OTHours', 'ESCHours', 'HolidayReq', 'VacationReq', 'SickReq', 'PTOStatus', 'Paid', 'PaymentDetails', 'Notes'];
+      const lines = [headers.join(',')];
+      rows.forEach(r => {
+        const t = calculateTotalsForRecord(r);
+        lines.push([
+          r.ownerUsername || '', r.employeeName || '', r.payPeriodType === 'weekly' ? 'Weekly' : 'Bi-Weekly',
+          r.fromDate || '', r.toDate || getPeriodEndISO(r),
+          t.totalReg.toFixed(2), t.totalOt.toFixed(2), t.totalEsc.toFixed(2),
+          r.reqHoliday || 0, r.reqVacation || 0, r.reqSick || 0, r.ptoStatus || 'Pending',
+          r.isPaid ? 'Yes' : 'No', r.paymentDetails || '', r.notes || ''
+        ].map(escapeCsvCell).join(','));
+      });
+      downloadFile('timesheets_export.csv', lines.join('\n'), 'text/csv;charset=utf-8');
+      showToast(`Exported ${rows.length} record(s) to CSV`);
+    }
+
+    function exportXML() {
+      const rows = getRecordsForExport();
+      const items = rows.map(r => {
+        const t = calculateTotalsForRecord(r);
+        return `  <timesheet owner="${escapeXml(r.ownerUsername || '')}" type="${escapeXml(r.payPeriodType || 'biweekly')}" from="${escapeXml(r.fromDate || '')}" to="${escapeXml(r.toDate || getPeriodEndISO(r))}">
+    <employee>${escapeXml(r.employeeName || '')}</employee>
+    <regularHours>${t.totalReg.toFixed(2)}</regularHours>
+    <overtimeHours>${t.totalOt.toFixed(2)}</overtimeHours>
+    <emergencyHours>${t.totalEsc.toFixed(2)}</emergencyHours>
+    <pto status="${escapeXml(r.ptoStatus || 'Pending')}" holiday="${r.reqHoliday || 0}" vacation="${r.reqVacation || 0}" sick="${r.reqSick || 0}" />
+    <payment paid="${r.isPaid ? 'true' : 'false'}">${escapeXml(r.paymentDetails || '')}</payment>
+    <notes>${escapeXml(r.notes || '')}</notes>
+  </timesheet>`;
+      }).join('\n');
+      downloadFile('timesheets_export.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<timesheets>\n${items}\n</timesheets>`, 'application/xml');
+      showToast(`Exported ${rows.length} record(s) to XML`);
+    }
+
+    function buildTimesheetPdfDoc(rec = state) {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+      const totals = calculateTotalsForRecord(rec);
+      const activeCount = getPeriodDaysCount(rec);
+      const isWeekly = activeCount === 7;
+      const toDate = rec.toDate || getPeriodEndISO(rec);
+
+      doc.setFontSize(14);
+      doc.setFont('helvetica', 'bold');
+      let headerX = 40;
+      let headerY = 44;
+      if (rec.companyLogo) {
+        try {
+          const imgType = rec.companyLogo.includes('image/jpeg') ? 'JPEG' : 'PNG';
+          doc.addImage(rec.companyLogo, imgType, 40, 26, 36, 36);
+          headerX = 84;
+        } catch (e) {}
+      }
+      if (rec.companyName) {
+        doc.setFontSize(12);
+        doc.text(rec.companyName, headerX, 38);
+        doc.setFontSize(8);
+        doc.setFont('helvetica', 'normal');
+        if (rec.companyAddress) doc.text(rec.companyAddress.replace(/\n/g, ', '), headerX, 49);
+        doc.setFontSize(11);
+        doc.setFont('helvetica', 'bold');
+        doc.text(isWeekly ? 'WEEKLY PAY PERIOD TIMESHEET' : 'BI-WEEKLY PAY PERIOD TIMESHEET', headerX, 64);
+        headerY = 78;
+      } else {
+        doc.text(isWeekly ? 'WEEKLY PAY PERIOD TIMESHEET' : 'BI-WEEKLY PAY PERIOD TIMESHEET', headerX, headerY);
+        headerY = 62;
+      }
+      doc.setFontSize(9);
+      doc.text(`Payment Status: ${rec.isPaid ? 'PAID' : 'UNPAID'}`, 572, 44, { align: 'right' });
+      if (rec.isPaid && rec.paymentDetails) {
+        doc.setFontSize(8);
+        doc.setFont('helvetica', 'normal');
+        doc.text(rec.paymentDetails.slice(0, 45), 572, 56, { align: 'right' });
+      }
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Employee: ${rec.employeeName || '________________'}   |   Period: ${rec.fromDate} to ${toDate}   |   Clepsydra`, 40, headerY);
+
+      const body = rec.days.slice(0, activeCount).map((d, i) => [
+        `${DAY_NAMES[i % 7]} (${formatDisplayDate(addDaysISO(rec.fromDate, i))})`,
+        `${d.mornIn || '--'} - ${d.mornOut || '--'}`,
+        `${d.aftIn || '--'} - ${d.aftOut || '--'}`,
+        `${d.emIn || '--'} - ${d.emOut || '--'}`,
+        totals.dayTotals[i].total.toFixed(2)
+      ]);
+
+      doc.autoTable({
+        startY: headerY + 12,
+        head: [['Day / Date', 'Morning', 'Afternoon', 'Emergency', 'Total Hrs']],
+        body,
+        styles: { fontSize: 8, cellPadding: 3 },
+        headStyles: { fillColor: [30, 41, 59] }
+      });
+
+      let y = doc.lastAutoTable.finalY + 18;
+      doc.setFont('helvetica', 'bold');
+      doc.text(`${isWeekly ? 'Weekly' : 'Bi-Weekly'} Totals — Reg: ${totals.totalReg.toFixed(2)} | OT: ${totals.totalOt.toFixed(2)} | ESC: ${totals.totalEsc.toFixed(2)}`, 40, y);
+      y += 16;
+      doc.setFont('helvetica', 'normal');
+      doc.text(`PTO Request (${rec.ptoStatus || 'Pending'}): Holiday ${rec.reqHoliday || 0}h, Vacation ${rec.reqVacation || 0}h, Sick ${rec.reqSick || 0}h`, 40, y);
+      y += 18;
+      if (rec.includeAdminSignature !== false) {
+        doc.text('[ ] ACCEPT   [ ] REJECT   Approver Signature: ______________________   Date: __________', 40, y);
+        y += 18;
+      }
+      if (rec.notes) doc.text(`Notes: ${rec.notes.slice(0, 120)}`, 40, y);
+      return doc;
+    }
+
+    function exportHistoryPDF() {
+      const rows = getRecordsForExport();
+      if (!rows.length) { showToast('No records to export'); return; }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+      doc.setFontSize(14);
+      doc.setFont('helvetica', 'bold');
+      doc.text('ARCHIVED BI-WEEKLY TIMESHEETS', 40, 44);
+      doc.autoTable({
+        startY: 60,
+        head: [['Period', 'Employee', 'Reg', 'OT', 'ESC', 'PTO Status']],
+        body: rows.map(r => {
+          const t = calculateTotalsForRecord(r);
+          return [`${r.fromDate} - ${r.toDate || addDaysISO(r.fromDate, 13)}`, r.employeeName || '-', t.totalReg.toFixed(2), t.totalOt.toFixed(2), t.totalEsc.toFixed(2), r.ptoStatus || 'Pending'];
+        }),
+        styles: { fontSize: 8 }
+      });
+      doc.save('timesheets_archive.pdf');
+      showToast(`Exported ${rows.length} record(s) to PDF`);
+    }
+
+    function renderUsersModal() {
+      const sub = document.getElementById('usersModalSubtitle');
+      if (sub) sub.textContent = currentUser ? `Signed in as ${currentUser.username} (${currentUser.role}) • ${currentUser.email}${currentUser.phone ? ` • ${currentUser.phone}` : ''}` : 'Not signed in';
+      document.getElementById('adminAddUserSection').classList.toggle('hidden', !isAdminRole(currentUser));
+      const visibleUsers = isAdminRole(currentUser) ? users : users.filter(u => currentUser && u.username === currentUser.username);
+      const container = document.getElementById('usersListContainer');
+      container.innerHTML = visibleUsers.map(u => {
+        const isSelf = currentUser && u.username === currentUser.username;
+        return `
+          <div class="rounded-xl border border-slate-200 bg-white p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-extrabold text-slate-900">${escapeHtml(u.username)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">${escapeHtml(u.role)}</span>
+                ${isSelf ? '<span class="text-[10px] font-bold text-slate-400">(You)</span>' : ''}
+              </div>
+              <div class="text-xs text-slate-500">${escapeHtml(u.email)}${u.phone ? ` • ${escapeHtml(u.phone)}` : ''}</div>
+              <div class="text-[11px] font-semibold text-slate-400 mt-0.5">PTO Allotted — Vac: ${Number(u.allottedVacation || 0).toFixed(1)}h • Sick: ${Number(u.allottedSick || 0).toFixed(1)}h • Hol: ${Number(u.allottedHoliday || 0).toFixed(1)}h</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" data-edit-user="${escapeHtml(u.username)}" class="edit-user-btn px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold">Edit</button>
+              ${isAdminRole(currentUser) && !isSelf ? `<button type="button" data-del-user="${escapeHtml(u.username)}" class="del-user-btn px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">Remove</button>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+      container.querySelectorAll('.edit-user-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = users.find(u => u.username === btn.dataset.editUser);
+          if (!target) return;
+          document.getElementById('editUserOriginalUsername').value = target.username;
+          document.getElementById('editUserTitle').textContent = `Edit User: ${target.username}`;
+          document.getElementById('editUserUsername').value = target.username;
+          document.getElementById('editUserEmail').value = target.email || '';
+          document.getElementById('editUserPhone').value = target.phone || '';
+          document.getElementById('editUserPassword').value = '';
+          document.getElementById('editUserRole').value = target.role || 'Employee';
+          document.getElementById('editUserAllottedVacation').value = Number(target.allottedVacation || 0);
+          document.getElementById('editUserAllottedSick').value = Number(target.allottedSick || 0);
+          document.getElementById('editUserAllottedHoliday').value = Number(target.allottedHoliday || 0);
+          document.getElementById('editUserRoleWrapper').classList.toggle('hidden', !isAdminRole(currentUser));
+          document.getElementById('editUserAllotmentsWrapper').classList.toggle('hidden', !isAdminRole(currentUser));
+          document.getElementById('editUserSection').classList.remove('hidden');
+        });
+      });
+      container.querySelectorAll('.del-user-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          users = users.filter(u => u.username !== btn.dataset.delUser);
+          saveUsers();
+          renderUsersModal();
+        });
+      });
+    }
+
+    function initApp() {
+      loadUsers();
+      loadHistory();
+      loadFromStorage();
+      syncInputsFromState();
+
+      // Login
+      document.getElementById('loginSubmitBtn').addEventListener('click', () => {
+        const uname = document.getElementById('loginUsername').value.trim();
+        const pw = document.getElementById('loginPassword').value;
+        const err = document.getElementById('loginError');
+        const found = users.find(u => u.username.toLowerCase() === uname.toLowerCase() && u.passwordHash === encodePw(pw));
+        if (!found) {
+          err.textContent = 'Invalid username or password.';
+          err.classList.remove('hidden');
+          return;
+        }
+        err.classList.add('hidden');
+        currentUser = found;
+        try { localStorage.setItem(SESSION_KEY, found.username); } catch (e) {}
+        if (!state.ownerUsername) state.ownerUsername = found.username;
+        if (state.ownerUsername === found.username) {
+          state.allottedVacation = Number(found.allottedVacation || 0);
+          state.allottedSick = Number(found.allottedSick || 0);
+          state.allottedHoliday = Number(found.allottedHoliday || 0);
+        }
+        syncInputsFromState();
+        showToast(`Signed in as ${found.username}`);
+      });
+
+      // Users modal
+      const usersModal = document.getElementById('usersModal');
+      document.getElementById('openUsersModalBtn').addEventListener('click', () => { renderUsersModal(); usersModal.classList.remove('hidden'); });
+      document.getElementById('closeUsersModalBtn').addEventListener('click', () => usersModal.classList.add('hidden'));
+      document.getElementById('logoutBtn').addEventListener('click', () => {
+        currentUser = null;
+        try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+        usersModal.classList.add('hidden');
+        updateUserUI();
+      });
+      document.getElementById('addUserBtn').addEventListener('click', () => {
+        const uname = document.getElementById('newUserUsername').value.trim();
+        const email = document.getElementById('newUserEmail').value.trim();
+        const phone = document.getElementById('newUserPhone').value.trim();
+        const pw = document.getElementById('newUserPassword').value;
+        const role = document.getElementById('newUserRole').value;
+        const allottedVacation = Number(document.getElementById('newUserAllottedVacation').value) || 0;
+        const allottedSick = Number(document.getElementById('newUserAllottedSick').value) || 0;
+        const allottedHoliday = Number(document.getElementById('newUserAllottedHoliday').value) || 0;
+        if (!uname || !email || !pw) { showToast('Username, email, and password are required'); return; }
+        if (users.some(u => u.username.toLowerCase() === uname.toLowerCase())) { showToast('Username already exists'); return; }
+        users.push({ username: uname, email, phone, passwordHash: encodePw(pw), role, allottedVacation, allottedSick, allottedHoliday });
+        saveUsers();
+        document.getElementById('newUserUsername').value = '';
+        document.getElementById('newUserEmail').value = '';
+        document.getElementById('newUserPhone').value = '';
+        document.getElementById('newUserPassword').value = '';
+        document.getElementById('newUserAllottedVacation').value = '0';
+        document.getElementById('newUserAllottedSick').value = '0';
+        document.getElementById('newUserAllottedHoliday').value = '0';
+        renderUsersModal();
+        showToast(`Created ${role}: ${uname}`);
+      });
+
+      document.getElementById('cancelEditUserBtn').addEventListener('click', () => {
+        document.getElementById('editUserSection').classList.add('hidden');
+      });
+
+      document.getElementById('saveEditUserBtn').addEventListener('click', () => {
+        const original = document.getElementById('editUserOriginalUsername').value;
+        const idx = users.findIndex(u => u.username === original);
+        if (idx < 0) return;
+
+        const newUsername = document.getElementById('editUserUsername').value.trim();
+        const newEmail = document.getElementById('editUserEmail').value.trim();
+        const newPhone = document.getElementById('editUserPhone').value.trim();
+        const newPassword = document.getElementById('editUserPassword').value;
+        const newRole = isAdminRole(currentUser) ? document.getElementById('editUserRole').value : users[idx].role;
+
+        if (!newUsername || !newEmail) { showToast('Username and email are required'); return; }
+        if (newUsername.toLowerCase() !== original.toLowerCase() &&
+            users.some(u => u.username.toLowerCase() === newUsername.toLowerCase())) {
+          showToast('That username is already taken');
+          return;
+        }
+
+        const updatedUser = {
+          ...users[idx],
+          username: newUsername,
+          email: newEmail,
+          phone: newPhone,
+          role: newRole,
+          allottedVacation: isAdminRole(currentUser) ? (Number(document.getElementById('editUserAllottedVacation').value) || 0) : Number(users[idx].allottedVacation || 0),
+          allottedSick: isAdminRole(currentUser) ? (Number(document.getElementById('editUserAllottedSick').value) || 0) : Number(users[idx].allottedSick || 0),
+          allottedHoliday: isAdminRole(currentUser) ? (Number(document.getElementById('editUserAllottedHoliday').value) || 0) : Number(users[idx].allottedHoliday || 0),
+          passwordHash: newPassword ? encodePw(newPassword) : users[idx].passwordHash
+        };
+        users[idx] = updatedUser;
+        saveUsers();
+
+        // Keep session & timesheet ownership in sync if username changed
+        if (newUsername !== original) {
+          historyRecords.forEach(r => {
+            if (r.ownerUsername === original) {
+              r.ownerUsername = newUsername;
+              r.id = `${newUsername}__${r.fromDate}`;
+            }
+            if (r.lastEditedBy === original) r.lastEditedBy = newUsername;
+          });
+          saveHistory();
+          if (state.ownerUsername === original) {
+            state.ownerUsername = newUsername;
+          }
+        }
+        if (state.ownerUsername === updatedUser.username) {
+          state.allottedVacation = updatedUser.allottedVacation;
+          state.allottedSick = updatedUser.allottedSick;
+          state.allottedHoliday = updatedUser.allottedHoliday;
+          saveState();
+          syncInputsFromState();
+        }
+        if (currentUser && currentUser.username === original) {
+          currentUser = updatedUser;
+          try { localStorage.setItem(SESSION_KEY, updatedUser.username); } catch (e) {}
+          updateUserUI();
+        }
+
+        document.getElementById('editUserSection').classList.add('hidden');
+        renderUsersModal();
+        showToast(`Updated user: ${newUsername}`);
+      });
+
+      // Settings modal
+      const settingsModal = document.getElementById('settingsModal');
+      document.getElementById('openSettingsModalBtn').addEventListener('click', () => settingsModal.classList.remove('hidden'));
+      document.getElementById('closeSettingsModalBtn').addEventListener('click', () => settingsModal.classList.add('hidden'));
+      document.getElementById('enableHolidayAllotmentCheckbox').addEventListener('change', (e) => {
+        document.getElementById('allottedHolidayWrapper').classList.toggle('hidden', !e.target.checked);
+      });
+      document.getElementById('companyLogoInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          state.companyLogo = ev.target.result;
+          updateBrandingUI();
+          saveState();
+          showToast('Company logo updated');
+        };
+        reader.readAsDataURL(file);
+      });
+      document.getElementById('removeCompanyLogoBtn').addEventListener('click', () => {
+        state.companyLogo = '';
+        document.getElementById('companyLogoInput').value = '';
+        updateBrandingUI();
+        saveState();
+        showToast('Company logo removed');
+      });
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        state.companyName = document.getElementById('companyNameInput').value.trim();
+        state.companyAddress = document.getElementById('companyAddressInput').value.trim();
+        state.holidayAllotmentEnabled = document.getElementById('enableHolidayAllotmentCheckbox').checked;
+        state.allottedHoliday = Number(document.getElementById('allottedHolidayInput').value) || 0;
+        state.allottedVacation = Number(document.getElementById('allottedVacationInput').value) || 0;
+        state.allottedSick = Number(document.getElementById('allottedSickInput').value) || 0;
+        state.includeAdminSignature = document.getElementById('includeAdminSignatureCheckbox').checked;
+        const ownerIdx = users.findIndex(u => u.username === (state.ownerUsername || (currentUser && currentUser.username)));
+        if (ownerIdx >= 0) {
+          users[ownerIdx].allottedHoliday = state.allottedHoliday;
+          users[ownerIdx].allottedVacation = state.allottedVacation;
+          users[ownerIdx].allottedSick = state.allottedSick;
+          saveUsers();
+        }
+        saveState();
+        updateBrandingUI();
+        updateTotalsUI();
+        settingsModal.classList.add('hidden');
+        showToast('Settings saved');
+      });
+
+      // History modal
+      const historyModal = document.getElementById('historyModal');
+      document.getElementById('openHistoryModalBtn').addEventListener('click', () => { renderHistoryList(); historyModal.classList.remove('hidden'); });
+      document.getElementById('closeHistoryModalBtn').addEventListener('click', () => historyModal.classList.add('hidden'));
+      ['historyFromDateFilter', 'historyToDateFilter', 'historySearchInput', 'exportAllCheckbox'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderHistoryList);
+        document.getElementById(id).addEventListener('change', renderHistoryList);
+      });
+      document.getElementById('exportCsvBtn').addEventListener('click', exportCSV);
+      document.getElementById('exportXmlBtn').addEventListener('click', exportXML);
+      document.getElementById('exportPdfBtn').addEventListener('click', exportHistoryPDF);
+
+      // Acknowledge admin edits
+      document.getElementById('acknowledgeAdminEditsBtn').addEventListener('click', () => {
+        state.needsEmployeeReview = false;
+        state.adminEditedFields = {};
+        state.lastEditedBy = '';
+        renderDayCards();
+        updateUserUI();
+        saveState();
+        showToast('Changes acknowledged');
+      });
+
+      // Main form inputs
+      document.getElementById('employeeNameInput').addEventListener('input', e => { state.employeeName = e.target.value; saveState(); });
+      document.getElementById('payPeriodTypeSelect').addEventListener('change', e => {
+        state.payPeriodType = e.target.value === 'weekly' ? 'weekly' : 'biweekly';
+        syncInputsFromState();
+        saveState();
+      });
+      document.getElementById('isPaidCheckbox').addEventListener('change', e => {
+        state.isPaid = e.target.checked;
+        document.getElementById('paidStatusLabel').textContent = state.isPaid ? 'Paid ✓' : 'Unpaid';
+        document.getElementById('paidStatusLabel').className = state.isPaid ? 'text-xs font-extrabold text-emerald-700' : 'text-xs font-extrabold text-slate-700';
+        saveState();
+      });
+      document.getElementById('paymentDetailsInput').addEventListener('input', e => {
+        state.paymentDetails = e.target.value;
+        saveState();
+      });
+      document.getElementById('recipientEmailInput').addEventListener('input', e => { state.recipientEmail = e.target.value.trim(); saveState(); });
+      document.getElementById('ccEmailInput').addEventListener('input', e => { state.ccEmail = e.target.value.trim(); saveState(); });
+      document.getElementById('fromDateInput').addEventListener('change', e => {
+        state.fromDate = e.target.value || getMostRecentFridayISO();
+        syncInputsFromState();
+        saveState();
+      });
+      document.getElementById('notesInput').addEventListener('input', e => {
+        state.notes = e.target.value;
+        markAdminEdit('notes');
+        updateUserUI();
+        saveState();
+      });
+      ['reqHolidayInput', 'reqVacationInput', 'reqSickInput'].forEach((id, idx) => {
+        const key = ['reqHoliday', 'reqVacation', 'reqSick'][idx];
+        document.getElementById(id).addEventListener('input', e => {
+          state[key] = Number(e.target.value) || 0;
+          updateTotalsUI();
+          saveState();
+        });
+      });
+      document.getElementById('ptoStatusSelect').addEventListener('change', e => {
+        state.ptoStatus = e.target.value;
+        saveState();
+      });
+
+      // New period
+      document.getElementById('newPeriodBtn').addEventListener('click', () => {
+        upsertCurrentToHistory();
+        const nextFrom = addDaysISO(state.fromDate, getPeriodDaysCount(state));
+        const keep = {
+          ownerUsername: currentUser ? currentUser.username : state.ownerUsername,
+          employeeName: state.employeeName,
+          companyName: state.companyName,
+          companyAddress: state.companyAddress,
+          companyLogo: state.companyLogo,
+          payPeriodType: state.payPeriodType,
+          recipientEmail: state.recipientEmail,
+          ccEmail: state.ccEmail,
+          includeAdminSignature: state.includeAdminSignature,
+          holidayAllotmentEnabled: state.holidayAllotmentEnabled,
+          allottedHoliday: state.allottedHoliday,
+          allottedVacation: state.allottedVacation,
+          allottedSick: state.allottedSick
+        };
+        state = { ...createDefaultState(), ...keep, fromDate: nextFrom };
+        syncInputsFromState();
+        saveState();
+        showToast(`Started new period ${nextFrom}`);
+      });
+
+      // PDF & Email submission
+      document.getElementById('downloadPdfBtn').addEventListener('click', () => {
+        buildTimesheetPdfDoc(state).save(`Timesheet_${state.fromDate}.pdf`);
+        showToast('PDF downloaded');
+      });
+
+      const submitModal = document.getElementById('submitPromptModal');
+      document.getElementById('submitEmailPdfBtn').addEventListener('click', () => {
+        const doc = buildTimesheetPdfDoc(state);
+        const filename = `Timesheet_${state.fromDate}.pdf`;
+        doc.save(filename);
+
+        const to = encodeURIComponent(state.recipientEmail || '');
+        const cc = encodeURIComponent(state.ccEmail || '');
+        const periodLabel = state.payPeriodType === 'weekly' ? 'Weekly' : 'Bi-Weekly';
+        const subject = encodeURIComponent(`${periodLabel} Timesheet (${state.fromDate} to ${getPeriodEndISO(state)}) - ${state.employeeName || 'Employee'}`);
+        const paidLine = state.isPaid ? `\nPayment Status: PAID${state.paymentDetails ? ` (${state.paymentDetails})` : ''}` : '\nPayment Status: Unpaid';
+        const body = encodeURIComponent(`Please find the attached PDF timesheet (${filename}) for ${state.employeeName || 'Employee'}.\nPTO Status: ${state.ptoStatus}${paidLine}`);
+        document.getElementById('mailtoFallbackLink').href = `mailto:${to}?cc=${cc}&subject=${subject}&body=${body}`;
+        document.getElementById('submitSummaryText').textContent = `Downloaded ${filename}. To: ${state.recipientEmail || '(none)'} | CC: ${state.ccEmail || '(none)'}. Open your mail app to attach the PDF, then confirm below.`;
+        submitModal.classList.remove('hidden');
+      });
+      document.getElementById('markSentSuccessBtn').addEventListener('click', () => { submitModal.classList.add('hidden'); showToast('Marked as sent ✓'); });
+      document.getElementById('markSentFailedBtn').addEventListener('click', () => { submitModal.classList.add('hidden'); showToast('Marked as not sent'); });
+    }
+
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
